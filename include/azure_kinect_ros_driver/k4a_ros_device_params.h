@@ -97,7 +97,10 @@
               int, 0)                                                                                                  \
   LIST_ENTRY(subordinate_delay_off_master_usec,                                                                        \
               "Delay subordinate camera off master camera by specified amount in usec.",                               \
-              int, 0)
+              int, 0)                                                                                                   \
+  LIST_ENTRY(depth_to_rgb_use_color_timestamp,                                                                          \
+              "When true, publish depth_to_rgb image/camera_info with color timestamp if both streams are present.",   \
+              bool, true)
 
 class K4AROSDeviceParams
 {

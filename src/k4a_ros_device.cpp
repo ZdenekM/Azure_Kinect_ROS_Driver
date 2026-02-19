@@ -1255,6 +1255,16 @@ void K4AROSDevice::framePublisherThread()
     ImagePtr depth_rect_frame(new Image);
     ImagePtr ir_raw_frame(new Image);
     PointCloud2Ptr point_cloud(new PointCloud2);
+    const bool has_color_image = (capture.get_color_image() != nullptr);
+    const bool has_depth_image = (capture.get_depth_image() != nullptr);
+    if (has_color_image && has_depth_image)
+    {
+      const int64_t color_ts_us = static_cast<int64_t>(capture.get_color_image().get_device_timestamp().count());
+      const int64_t depth_ts_us = static_cast<int64_t>(capture.get_depth_image().get_device_timestamp().count());
+      ROS_INFO_STREAM_THROTTLE(
+          5.0,
+          "RGB/Depth device timestamp delta (depth-color): " << (depth_ts_us - color_ts_us) << " us");
+    }
 
     if (params_.depth_enabled)
     {
@@ -1337,7 +1347,16 @@ void K4AROSDevice::framePublisherThread()
           }
           else if (result == K4A_RESULT_SUCCEEDED)
           {
-            capture_time = timestampToROS(capture.get_depth_image().get_device_timestamp());
+            const bool use_color_stamp =
+                params_.depth_to_rgb_use_color_timestamp && has_color_image && has_depth_image;
+            if (use_color_stamp)
+            {
+              capture_time = timestampToROS(capture.get_color_image().get_device_timestamp());
+            }
+            else
+            {
+              capture_time = timestampToROS(capture.get_depth_image().get_device_timestamp());
+            }
 
             depth_rect_frame->header.stamp = capture_time;
             depth_rect_frame->header.frame_id = calibration_data_.tf_prefix_ + calibration_data_.rgb_camera_frame_;
