@@ -47,6 +47,20 @@
              "The resolution of the color camera. Options are: 720P, 1080P, 1440P, 1536P, 2160P, 3072P", std::string,  \
              std::string("720P"))                                                                                      \
   LIST_ENTRY(fps, "The FPS of the RGB and Depth cameras. Options are: 5, 15, 30", int, 5)                              \
+  LIST_ENTRY(color_control_enabled,                                                                                      \
+             "True to configure color exposure/gain/white balance/powerline settings on startup", bool, false)          \
+  LIST_ENTRY(color_exposure_auto,                                                                                        \
+             "True for automatic color exposure, false for manual exposure", bool, true)                                 \
+  LIST_ENTRY(color_exposure_usec,                                                                                        \
+             "Manual color exposure time in microseconds (used when color_exposure_auto=false)", int, 1500)             \
+  LIST_ENTRY(color_gain,                                                                                                 \
+             "Manual color gain value (used when color_control_enabled=true)", int, 32)                                 \
+  LIST_ENTRY(color_whitebalance_auto,                                                                                    \
+             "True for automatic white balance, false for manual white balance", bool, true)                            \
+  LIST_ENTRY(color_whitebalance_kelvin,                                                                                  \
+             "Manual white balance in Kelvin (used when color_whitebalance_auto=false)", int, 4500)                     \
+  LIST_ENTRY(color_powerline_hz,                                                                                         \
+             "Powerline compensation frequency in Hz. Options are: 0 (skip), 50, 60", int, 0)                          \
   LIST_ENTRY(point_cloud,                                                                                              \
              "A PointCloud2 based on depth data. Requires depth_enabled=true, and cannot be used with "                \
              "depth_mode=PASSIVE_IR",                                                                                  \

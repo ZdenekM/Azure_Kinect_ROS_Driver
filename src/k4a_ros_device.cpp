@@ -46,6 +46,40 @@ static const std::unordered_map<k4a_depth_mode_t, std::string> depth_mode_string
   {K4A_DEPTH_MODE_PASSIVE_IR, "PASSIVE_IR"},
 };
 
+static const char *colorControlCommandName(k4a_color_control_command_t command)
+{
+  switch (command)
+  {
+    case K4A_COLOR_CONTROL_EXPOSURE_TIME_ABSOLUTE:
+      return "exposure_time_absolute";
+    case K4A_COLOR_CONTROL_AUTO_EXPOSURE_PRIORITY:
+      return "auto_exposure_priority";
+    case K4A_COLOR_CONTROL_BRIGHTNESS:
+      return "brightness";
+    case K4A_COLOR_CONTROL_CONTRAST:
+      return "contrast";
+    case K4A_COLOR_CONTROL_SATURATION:
+      return "saturation";
+    case K4A_COLOR_CONTROL_SHARPNESS:
+      return "sharpness";
+    case K4A_COLOR_CONTROL_WHITEBALANCE:
+      return "whitebalance";
+    case K4A_COLOR_CONTROL_BACKLIGHT_COMPENSATION:
+      return "backlight_compensation";
+    case K4A_COLOR_CONTROL_GAIN:
+      return "gain";
+    case K4A_COLOR_CONTROL_POWERLINE_FREQUENCY:
+      return "powerline_frequency";
+    default:
+      return "unknown";
+  }
+}
+
+static const char *colorControlModeName(k4a_color_control_mode_t mode)
+{
+  return mode == K4A_COLOR_CONTROL_MODE_AUTO ? "auto" : "manual";
+}
+
 #if defined(K4A_BODY_TRACKING)
 using namespace visualization_msgs;
 #endif
@@ -386,6 +420,159 @@ k4a_result_t K4AROSDevice::startCameras()
 
   if (k4a_device_)
   {
+    if (params_.color_control_enabled)
+    {
+      if (!params_.color_enabled)
+      {
+        ROS_WARN("color_control_enabled=true but color_enabled=false. Skipping color controls.");
+      }
+      else
+      {
+        auto apply_color_control = [&](k4a_color_control_command_t command,
+                                       k4a_color_control_mode_t requested_mode,
+                                       int32_t requested_value) -> k4a_result_t {
+          bool supports_auto = false;
+          int32_t min_value = 0;
+          int32_t max_value = 0;
+          int32_t step_value = 0;
+          int32_t default_value = 0;
+          k4a_color_control_mode_t default_mode = K4A_COLOR_CONTROL_MODE_AUTO;
+          k4a_result_t capabilities_result = k4a_device_get_color_control_capabilities(
+              k4a_device_.handle(),
+              command,
+              &supports_auto,
+              &min_value,
+              &max_value,
+              &step_value,
+              &default_value,
+              &default_mode);
+          if (capabilities_result != K4A_RESULT_SUCCEEDED)
+          {
+            ROS_ERROR("Failed to query color control capabilities for %s", colorControlCommandName(command));
+            return K4A_RESULT_FAILED;
+          }
+
+          if (requested_mode == K4A_COLOR_CONTROL_MODE_AUTO && !supports_auto)
+          {
+            ROS_ERROR("Color control %s does not support auto mode", colorControlCommandName(command));
+            return K4A_RESULT_FAILED;
+          }
+
+          if (requested_mode == K4A_COLOR_CONTROL_MODE_MANUAL)
+          {
+            if (requested_value < min_value || requested_value > max_value)
+            {
+              ROS_ERROR(
+                  "Color control %s value %d out of range [%d, %d]",
+                  colorControlCommandName(command),
+                  requested_value,
+                  min_value,
+                  max_value);
+              return K4A_RESULT_FAILED;
+            }
+            if (step_value > 0 && ((requested_value - min_value) % step_value) != 0)
+            {
+              ROS_ERROR(
+                  "Color control %s value %d must follow step=%d (min=%d)",
+                  colorControlCommandName(command),
+                  requested_value,
+                  step_value,
+                  min_value);
+              return K4A_RESULT_FAILED;
+            }
+          }
+
+          try
+          {
+            k4a_device_.set_color_control(command, requested_mode, requested_value);
+          }
+          catch (const k4a::error &e)
+          {
+            ROS_ERROR(
+                "Failed to set color control %s (%s): %s",
+                colorControlCommandName(command),
+                colorControlModeName(requested_mode),
+                e.what());
+            return K4A_RESULT_FAILED;
+          }
+
+          try
+          {
+            k4a_color_control_mode_t applied_mode = K4A_COLOR_CONTROL_MODE_AUTO;
+            int32_t applied_value = 0;
+            k4a_device_.get_color_control(command, &applied_mode, &applied_value);
+            ROS_INFO(
+                "Applied color control %s mode=%s value=%d",
+                colorControlCommandName(command),
+                colorControlModeName(applied_mode),
+                applied_value);
+          }
+          catch (const k4a::error &e)
+          {
+            ROS_WARN(
+                "Unable to read back color control %s after setting: %s",
+                colorControlCommandName(command),
+                e.what());
+          }
+          return K4A_RESULT_SUCCEEDED;
+        };
+
+        const k4a_color_control_mode_t exposure_mode =
+            params_.color_exposure_auto ? K4A_COLOR_CONTROL_MODE_AUTO : K4A_COLOR_CONTROL_MODE_MANUAL;
+        if (apply_color_control(
+                K4A_COLOR_CONTROL_EXPOSURE_TIME_ABSOLUTE, exposure_mode, params_.color_exposure_usec) !=
+            K4A_RESULT_SUCCEEDED)
+        {
+          ROS_ERROR("Failed to configure color exposure control");
+          return K4A_RESULT_FAILED;
+        }
+
+        if (apply_color_control(K4A_COLOR_CONTROL_GAIN, K4A_COLOR_CONTROL_MODE_MANUAL, params_.color_gain) !=
+            K4A_RESULT_SUCCEEDED)
+        {
+          ROS_ERROR("Failed to configure color gain control");
+          return K4A_RESULT_FAILED;
+        }
+
+        const k4a_color_control_mode_t whitebalance_mode =
+            params_.color_whitebalance_auto ? K4A_COLOR_CONTROL_MODE_AUTO : K4A_COLOR_CONTROL_MODE_MANUAL;
+        if (apply_color_control(
+                K4A_COLOR_CONTROL_WHITEBALANCE, whitebalance_mode, params_.color_whitebalance_kelvin) !=
+            K4A_RESULT_SUCCEEDED)
+        {
+          ROS_ERROR("Failed to configure color white balance control");
+          return K4A_RESULT_FAILED;
+        }
+
+        if (params_.color_powerline_hz != 0)
+        {
+          int32_t powerline_value = 0;
+          if (params_.color_powerline_hz == 50)
+          {
+            powerline_value = 1;
+          }
+          else if (params_.color_powerline_hz == 60)
+          {
+            powerline_value = 2;
+          }
+          else
+          {
+            ROS_ERROR(
+                "Invalid color_powerline_hz=%d (valid: 0, 50, 60)",
+                params_.color_powerline_hz);
+            return K4A_RESULT_FAILED;
+          }
+          if (apply_color_control(
+                  K4A_COLOR_CONTROL_POWERLINE_FREQUENCY, K4A_COLOR_CONTROL_MODE_MANUAL, powerline_value) !=
+              K4A_RESULT_SUCCEEDED)
+          {
+            ROS_ERROR("Failed to configure color powerline control");
+            return K4A_RESULT_FAILED;
+          }
+        }
+      }
+    }
+
     ROS_INFO_STREAM("STARTING CAMERAS");
     k4a_device_.start_cameras(&k4a_configuration);
   }

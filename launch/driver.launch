@@ -31,6 +31,13 @@ Licensed under the MIT License.
   <arg name="color_enabled"           default="true" />           <!-- Enable or disable the color camera -->
   <arg name="color_format"            default="bgra" />           <!-- The format of RGB camera. Valid options: bgra, jpeg -->
   <arg name="color_resolution"        default="1536P" />          <!-- Resolution at which to run the color camera. Valid options: 720P, 1080P, 1440P, 1536P, 2160P, 3072P -->
+  <arg name="color_control_enabled"   default="false" />          <!-- Configure color exposure/gain/white balance/powerline controls at startup -->
+  <arg name="color_exposure_auto"     default="true" />           <!-- Automatic color exposure when true -->
+  <arg name="color_exposure_usec"     default="1500" />           <!-- Manual exposure in microseconds (used when color_exposure_auto=false) -->
+  <arg name="color_gain"              default="32" />             <!-- Manual color gain -->
+  <arg name="color_whitebalance_auto" default="true" />           <!-- Automatic white balance when true -->
+  <arg name="color_whitebalance_kelvin" default="4500" />         <!-- Manual white balance in Kelvin (used when color_whitebalance_auto=false) -->
+  <arg name="color_powerline_hz"      default="0" />              <!-- Powerline compensation in Hz. Valid options: 0 (skip), 50, 60 -->
   <arg name="fps"                     default="5" />              <!-- FPS to run both cameras at. Valid options are 5, 15, and 30 -->
   <arg name="point_cloud"             default="true" />           <!-- Generate a point cloud from depth data. Requires depth_enabled -->
   <arg name="rgb_point_cloud"         default="true" />           <!-- Colorize the point cloud using the RBG camera. Requires color_enabled and depth_enabled -->
@@ -54,6 +61,13 @@ Licensed under the MIT License.
     <param name="color_enabled"     type="bool"   value="$(arg color_enabled)" />
     <param name="color_format"      type="string" value="$(arg color_format)" />
     <param name="color_resolution"  type="string" value="$(arg color_resolution)" />
+    <param name="color_control_enabled" type="bool" value="$(arg color_control_enabled)" />
+    <param name="color_exposure_auto" type="bool" value="$(arg color_exposure_auto)" />
+    <param name="color_exposure_usec" type="int" value="$(arg color_exposure_usec)" />
+    <param name="color_gain" type="int" value="$(arg color_gain)" />
+    <param name="color_whitebalance_auto" type="bool" value="$(arg color_whitebalance_auto)" />
+    <param name="color_whitebalance_kelvin" type="int" value="$(arg color_whitebalance_kelvin)" />
+    <param name="color_powerline_hz" type="int" value="$(arg color_powerline_hz)" />
     <param name="fps"               type="int"    value="$(arg fps)" />
     <param name="point_cloud"       type="bool"   value="$(arg point_cloud)" />
     <param name="rgb_point_cloud"   type="bool"   value="$(arg rgb_point_cloud)" />
