@@ -24,6 +24,7 @@
 #include <k4a/k4a.hpp>
 #include <k4arecord/playback.hpp>
 #include <camera_info_manager/camera_info_manager.h>
+#include <azure_kinect_ros_driver/SetColorControl.h>
 
 #if defined(K4A_BODY_TRACKING)
 #include <visualization_msgs/MarkerArray.h>
@@ -116,6 +117,11 @@ k4a_result_t getBodyMarker(const k4abt_body_t& body, visualization_msgs::MarkerP
 
   // When using IMU throttling, computes a mean measurement from a set of IMU samples
   k4a_imu_sample_t computeMeanIMUSample(const std::vector<k4a_imu_sample_t>& samples);
+
+  // Runtime color-camera control (exposure, gain, white balance, ...) while streaming.
+  bool setColorControlCallback(azure_kinect_ros_driver::SetColorControl::Request& request,
+                               azure_kinect_ros_driver::SetColorControl::Response& response);
+  ros::ServiceServer set_color_control_service_;
 
   // ROS Node variables
   ros::NodeHandle node_;

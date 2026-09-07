@@ -25,6 +25,17 @@ find_package(catkin REQUIRED COMPONENTS
   nodelet
   cv_bridge
   camera_info_manager
+  message_generation
+)
+
+add_service_files(
+  FILES
+  SetColorControl.srv
+)
+
+generate_messages(
+  DEPENDENCIES
+  std_msgs
 )
 
 find_package(OpenCV REQUIRED)
@@ -38,6 +49,7 @@ find_package(OpenCV REQUIRED)
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
 catkin_package(
+  CATKIN_DEPENDS message_runtime std_msgs
 #  INCLUDE_DIRS include
 #  LIBRARIES k4a_ros_bridge
 #  CATKIN_DEPENDS roscpp std_msgs
@@ -60,6 +72,7 @@ add_executable(${PROJECT_NAME}_node
   )
 
 target_compile_features(${PROJECT_NAME}_node PUBLIC cxx_std_11)
+add_dependencies(${PROJECT_NAME}_node ${PROJECT_NAME}_generate_messages_cpp)
 
 add_library(${PROJECT_NAME}_nodelet
   src/k4a_ros_bridge_nodelet.cpp
@@ -69,6 +82,7 @@ add_library(${PROJECT_NAME}_nodelet
   )
 
 target_compile_features(${PROJECT_NAME}_nodelet PUBLIC cxx_std_11)
+add_dependencies(${PROJECT_NAME}_nodelet ${PROJECT_NAME}_generate_messages_cpp)
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the

@@ -1,0 +1,12 @@
+# Runtime color-camera control. `command` is one of: exposure, gain, whitebalance, brightness,
+# contrast, saturation, sharpness, backlight_compensation, powerline_frequency.
+# `mode` is "manual" or "auto"; an empty mode only reads the current setting back.
+# `value` is the device unit for the command (exposure in microseconds, whitebalance in Kelvin).
+string command
+string mode
+int32 value
+---
+bool success
+string message
+string applied_mode
+int32 applied_value

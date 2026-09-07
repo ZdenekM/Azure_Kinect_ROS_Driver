@@ -108,6 +108,9 @@ K4AROSDevice::K4AROSDevice(const NodeHandle& n, const NodeHandle& p)
   ROS_PARAM_LIST
 #undef LIST_ENTRY
 
+  set_color_control_service_ =
+      private_node_.advertiseService("set_color_control", &K4AROSDevice::setColorControlCallback, this);
+
   if (!params_.recording_file.empty())
   {
     ROS_INFO("Node is started in playback mode");
@@ -1827,4 +1830,122 @@ void K4AROSDevice::updateTimestampOffset(const std::chrono::microseconds& k4a_de
                                  std::chrono::nanoseconds(static_cast<int64_t>(
                                      std::floor(alpha * (device_to_realtime - device_to_realtime_offset_).count())));
   }
+}
+
+namespace
+{
+bool parseColorControlCommand(const std::string& name, k4a_color_control_command_t& command)
+{
+  static const std::pair<const char*, k4a_color_control_command_t> kCommands[] = {
+    { "exposure", K4A_COLOR_CONTROL_EXPOSURE_TIME_ABSOLUTE },
+    { "gain", K4A_COLOR_CONTROL_GAIN },
+    { "whitebalance", K4A_COLOR_CONTROL_WHITEBALANCE },
+    { "brightness", K4A_COLOR_CONTROL_BRIGHTNESS },
+    { "contrast", K4A_COLOR_CONTROL_CONTRAST },
+    { "saturation", K4A_COLOR_CONTROL_SATURATION },
+    { "sharpness", K4A_COLOR_CONTROL_SHARPNESS },
+    { "backlight_compensation", K4A_COLOR_CONTROL_BACKLIGHT_COMPENSATION },
+    { "powerline_frequency", K4A_COLOR_CONTROL_POWERLINE_FREQUENCY },
+  };
+  for (const auto& entry : kCommands)
+  {
+    if (name == entry.first)
+    {
+      command = entry.second;
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
+bool K4AROSDevice::setColorControlCallback(azure_kinect_ros_driver::SetColorControl::Request& request,
+                                           azure_kinect_ros_driver::SetColorControl::Response& response)
+{
+  response.success = false;
+  response.applied_mode = "";
+  response.applied_value = 0;
+  if (!k4a_device_)
+  {
+    response.message = "no live device (playback mode or device not opened)";
+    return true;
+  }
+  k4a_color_control_command_t command;
+  if (!parseColorControlCommand(request.command, command))
+  {
+    response.message = "unknown color control command '" + request.command + "'";
+    return true;
+  }
+  if (!request.mode.empty())
+  {
+    k4a_color_control_mode_t mode;
+    if (request.mode == "manual")
+    {
+      mode = K4A_COLOR_CONTROL_MODE_MANUAL;
+    }
+    else if (request.mode == "auto")
+    {
+      mode = K4A_COLOR_CONTROL_MODE_AUTO;
+    }
+    else
+    {
+      response.message = "mode must be 'manual', 'auto', or empty to read back";
+      return true;
+    }
+    if (mode == K4A_COLOR_CONTROL_MODE_MANUAL)
+    {
+      bool supports_auto = false;
+      int32_t min_value = 0;
+      int32_t max_value = 0;
+      int32_t step_value = 0;
+      int32_t default_value = 0;
+      k4a_color_control_mode_t default_mode = K4A_COLOR_CONTROL_MODE_AUTO;
+      if (k4a_device_get_color_control_capabilities(k4a_device_.handle(), command, &supports_auto, &min_value,
+                                                    &max_value, &step_value, &default_value,
+                                                    &default_mode) != K4A_RESULT_SUCCEEDED)
+      {
+        response.message = "failed to read color control capabilities";
+        return true;
+      }
+      if (request.value < min_value || request.value > max_value)
+      {
+        response.message = "value " + std::to_string(request.value) + " out of range [" +
+                           std::to_string(min_value) + ", " + std::to_string(max_value) + "]";
+        return true;
+      }
+      if (step_value > 0 && ((request.value - min_value) % step_value) != 0)
+      {
+        response.message = "value " + std::to_string(request.value) + " must follow step=" +
+                           std::to_string(step_value) + " (min=" + std::to_string(min_value) + ")";
+        return true;
+      }
+    }
+    try
+    {
+      k4a_device_.set_color_control(command, mode, request.value);
+    }
+    catch (const k4a::error& e)
+    {
+      response.message = std::string("failed to set color control: ") + e.what();
+      return true;
+    }
+  }
+  try
+  {
+    k4a_color_control_mode_t applied_mode = K4A_COLOR_CONTROL_MODE_AUTO;
+    int32_t applied_value = 0;
+    k4a_device_.get_color_control(command, &applied_mode, &applied_value);
+    response.applied_mode = colorControlModeName(applied_mode);
+    response.applied_value = applied_value;
+  }
+  catch (const k4a::error& e)
+  {
+    response.message = std::string("failed to read color control back: ") + e.what();
+    return true;
+  }
+  response.success = true;
+  response.message = request.mode.empty() ? "read" : "applied";
+  ROS_INFO("Runtime color control %s mode=%s value=%d", colorControlCommandName(command),
+           response.applied_mode.c_str(), response.applied_value);
+  return true;
 }
